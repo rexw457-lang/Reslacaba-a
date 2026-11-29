@@ -207,20 +207,18 @@ export const updateStatus = async (req, res) => {
             return res.status(404).json({ error: "Pedido no encontrado." });
         }
 
+        // Marcar el pedido completo como "Entregado" ya NO exige que cocina y
+        // bebidas estén entregadas: se fuerzan ambas partes y todos los ítems
+        // como entregados para dejar el pedido consistente (y liberar la mesa).
+        const update = { status: normalizedStatus };
         if (normalizedStatus === "Entregado") {
-            const drinkReady = order.drinkStatus === "Entregado";
-            const kitchenReady = order.kitchenStatus === "Entregado";
-            if (!drinkReady || !kitchenReady) {
-                const missing = [];
-                if (!kitchenReady) missing.push("la parte de la cocina");
-                if (!drinkReady) missing.push("la parte de bebidas");
-                const message = `No se puede marcar como entregado hasta que ${missing.join(' y ')} ${missing.length > 1 ? 'se entreguen' : 'se entregue'}.`;
-                return res.status(400).json({ error: message });
-            }
+            update.drinkStatus = "Entregado";
+            update.kitchenStatus = "Entregado";
+            update.items = order.items.map((it) => ({ ...it.toObject(), delivered: true }));
         }
 
         const updated = await populateOrder(
-            Order.findByIdAndUpdate(req.params.id, { status: normalizedStatus }, { new: true }),
+            Order.findByIdAndUpdate(req.params.id, update, { new: true }),
         ).exec();
 
         res.json(normalizeOrderResponse(updated));
