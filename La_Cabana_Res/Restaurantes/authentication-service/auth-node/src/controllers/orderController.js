@@ -123,7 +123,7 @@ const populateOrder = (query) => query.populate({ path: "table", select: "number
 
 export const createOrder = async (req, res) => {
     try {
-        const { table, items, observations } = req.body;
+        const { table, items, observations, isToGo, waiter } = req.body;
 
         if (!Array.isArray(items) || items.length === 0) {
             return res.status(400).json({ error: "Debe enviar al menos un platillo en el pedido." });
@@ -174,6 +174,9 @@ export const createOrder = async (req, res) => {
             table: table || undefined,
             items: orderItems,
             observations: observations?.trim() || "",
+            // Sin mesa => necesariamente es para llevar.
+            isToGo: Boolean(isToGo) || !table,
+            waiter: typeof waiter === "string" ? waiter.trim() : "",
             total,
             drinkStatus: hasDrinkPending ? "Pendiente" : "Entregado",
             kitchenStatus: hasKitchenPending ? "Pendiente" : "Entregado",
@@ -308,7 +311,7 @@ export const getOrderHistory = async (req, res) => {
 
 export const updateOrderItems = async (req, res) => {
     try {
-        const { items } = req.body;
+        const { items, waiter } = req.body;
 
         if (!Array.isArray(items) || items.length === 0) {
             return res.status(400).json({ error: 'Debe enviar al menos un platillo para actualizar.' });
@@ -411,6 +414,7 @@ export const updateOrderItems = async (req, res) => {
             drinkStatus: remainingDrinkPending ? 'Pendiente' : 'Entregado',
             kitchenStatus: remainingKitchenPending ? 'Pendiente' : 'Entregado',
         };
+        if (typeof waiter === 'string') updates.waiter = waiter.trim();
 
         const order = await populateOrder(
             Order.findByIdAndUpdate(req.params.id, updates, { new: true })

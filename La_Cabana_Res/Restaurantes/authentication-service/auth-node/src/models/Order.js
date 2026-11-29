@@ -60,6 +60,17 @@ const orderSchema = new mongoose.Schema(
             type: Number,
             default: 0,
         },
+        // Pedido para llevar: la comanda imprime el aviso "PARA LLEVAR".
+        isToGo: {
+            type: Boolean,
+            default: false,
+        },
+        // Mesero asignado (aparece en la comanda y en el reporte).
+        waiter: {
+            type: String,
+            trim: true,
+            default: "",
+        },
         drinkStatus: {
             type: String,
             enum: ["Pendiente", "Entregado"],
