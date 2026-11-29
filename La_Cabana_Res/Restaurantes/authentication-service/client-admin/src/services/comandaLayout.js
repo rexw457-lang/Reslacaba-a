@@ -60,7 +60,7 @@ export const TOGO_LABEL = 'PARA LLEVAR';
 const META_TOP_PX = 40;
 const META_LINE_HEIGHT_PX = 68; // antes 34 (2x, para que las líneas no se encimen con la letra más grande)
 export const META_FONT_PX = 40; // antes 20 (2x)
-const META_ROWS = 4; // Mesero, No. Pedido, Fecha, Mesa
+const META_ROWS = 5; // Mesero, No. Pedido, Fecha, Hora, Mesa
 
 // --- Separador punteado + encabezado de columnas ---
 // (Estos ya NO son constantes fijas: dependen de si el pedido lleva el
@@ -261,8 +261,14 @@ export const getVisibleItems = (order, scope, isDrinkItem) => {
  */
 export const buildComandaLayout = (order, scope, isDrinkItem, measureTextWidth) => {
   const createdAt = new Date(order.createdAt);
-  const fecha = createdAt.toLocaleDateString('es-GT', { day: 'numeric', month: 'long', year: 'numeric' });
-  const hora = createdAt.toLocaleTimeString('es-GT', { hour: '2-digit', minute: '2-digit' });
+  // Fecha corta (dd/mm/aaaa) y hora en su PROPIA fila: antes iban juntas como
+  // "29 de noviembre de 2026 · 01:38 p. m." y, con la letra de 40px, esa línea
+  // medía más que los 576px del papel, así que la hora (al final) se cortaba
+  // y no se veía en la comanda. La hora es la del momento en que se hizo el
+  // pedido (order.createdAt), igual en la comanda de cocina y en la de
+  // recepción/bebidas.
+  const fecha = createdAt.toLocaleDateString('es-GT', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  const hora = createdAt.toLocaleTimeString('es-GT', { hour: '2-digit', minute: '2-digit', hour12: true });
 
   // Si el pedido es para llevar, se reserva espacio extra justo debajo del
   // header para el aviso "PARA LLEVAR" y TODO lo de abajo (Mesero/Fecha/
@@ -281,7 +287,8 @@ export const buildComandaLayout = (order, scope, isDrinkItem, measureTextWidth) 
   const metaRows = [
     { label: 'Mesero:', value: order.waiter || '—' },
     { label: 'No. Pedido:', value: `${order.orderNumber || order._id || ''}` },
-    { label: 'Fecha:', value: `${fecha} · ${hora}` },
+    { label: 'Fecha:', value: fecha },
+    { label: 'Hora:', value: hora },
     { label: 'Mesa:', value: getTableLabel(order) },
   ].map((row, index) => ({ ...row, top: metaTop + index * META_LINE_HEIGHT_PX }));
 
