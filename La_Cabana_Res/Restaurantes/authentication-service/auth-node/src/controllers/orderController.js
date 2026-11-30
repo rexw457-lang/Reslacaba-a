@@ -2,12 +2,14 @@ import Order from "../models/Order.js";
 import MenuItem from "../models/MenuItem.js";
 import Table from "../models/Table.js";
 
-const INCLUDED_FREE_TORTILLAS_LABEL = "Tortillas de caldo de mariscos";
+const INCLUDED_FREE_TORTILLAS_LABEL = "Tortillas";
 const INCLUDED_FREE_TOSTADAS_LABEL = "Tostadas de ceviche";
 const BEVERAGE_CATEGORY_KEYWORDS = ["bebidas", "postres"];
 const BEVERAGE_NAME_KEYWORDS = ["tortilla", "tortillas", "tostada", "tostadas"];
-const CALDO_KEYWORD = "caldo";
 const CEVICHE_KEYWORD = "ceviche";
+const FOUR_TORTILLAS_KEYWORDS = ["pechuga", "alita"];
+const DEFAULT_TORTILLAS_PER_MAIN_COURSE = 5;
+const REDUCED_TORTILLAS_PER_MAIN_COURSE = 4;
 
 const normalizeStatus = (status) => {
     if (!status) return "Pendiente";
@@ -54,23 +56,39 @@ const isDrinkOrderItem = (item) => {
     return isDrinkItemFromMenu(item.menuItem);
 };
 
-const isCaldoItem = (menuItem) => !!menuItem && String(menuItem.name || "").toLowerCase().includes(CALDO_KEYWORD);
 const isCevicheItem = (menuItem) => !!menuItem && String(menuItem.name || "").toLowerCase().includes(CEVICHE_KEYWORD);
+const isMainCourseItem = (menuItem) => {
+    if (!menuItem) return false;
+    const category = String(menuItem.category || "").toLowerCase();
+    const name = String(menuItem.name || "").toLowerCase();
+    return category.includes("platos fuertes") && !name.includes(CEVICHE_KEYWORD);
+};
 
-// Items de cortesía: la cantidad es el TOTAL según los platillos del pedido
-// (p. ej. 3 caldos de mariscos => 3 tortillas incluidas; 2 ceviches => 2 tostadas).
+const getTortillasPerMainCourse = (name) => {
+    const lowerName = String(name || "").toLowerCase();
+    return FOUR_TORTILLAS_KEYWORDS.some((keyword) => lowerName.includes(keyword))
+        ? REDUCED_TORTILLAS_PER_MAIN_COURSE
+        : DEFAULT_TORTILLAS_PER_MAIN_COURSE;
+};
+
+// Los platos fuertes llevan 5 tortillas por unidad, excepto pechugas y alitas
+// (4). Los ceviches se excluyen porque llevan tostadas.
 // Lo ya entregado se conserva; si después sube la cantidad, solo se agrega la
 // diferencia como pendiente.
 const ensureIncludedFreeItemsForOrder = ({ items, existingDeliveredIncludedItems = [] }) => {
-    const totalQuantityOf = (matcher) => items
-        .filter((it) => matcher(it.menuItemDoc || it.menuItem))
+    const totalTortillas = items.reduce((sum, it) => {
+        const menuItem = it.menuItemDoc || it.menuItem;
+        if (!isMainCourseItem(menuItem)) return sum;
+        return sum + (Number(it.quantity) || 0) * getTortillasPerMainCourse(menuItem.name);
+    }, 0);
+    const cevicheQuantity = items
+        .filter((it) => isCevicheItem(it.menuItemDoc || it.menuItem))
         .reduce((sum, it) => sum + (Number(it.quantity) || 0), 0);
 
-    const caldoQuantity = totalQuantityOf(isCaldoItem);
-    const cevicheQuantity = totalQuantityOf(isCevicheItem);
-
     const preserved = existingDeliveredIncludedItems.map((it) => ({
-        label: it.label,
+        label: String(it.label || "").toLowerCase().includes("tortilla")
+            ? INCLUDED_FREE_TORTILLAS_LABEL
+            : it.label,
         quantity: it.quantity,
         price: it.price,
         observations: it.observations || "",
@@ -78,15 +96,29 @@ const ensureIncludedFreeItemsForOrder = ({ items, existingDeliveredIncludedItems
         isIncluded: true,
         hideInBebidas: Boolean(it.hideInBebidas),
     }));
+    const preservedTortillasQuantity = preserved
+        .filter((it) => it.label === INCLUDED_FREE_TORTILLAS_LABEL)
+        .reduce((sum, it) => sum + (Number(it.quantity) || 0), 0);
 
     const preservedQuantityOf = (label) => preserved
         .filter((it) => it.label === label)
         .reduce((sum, it) => sum + (Number(it.quantity) || 0), 0);
 
-    const includedItems = [...preserved];
+    const includedItems = preserved.filter((it) => it.label !== INCLUDED_FREE_TORTILLAS_LABEL);
+    if (preservedTortillasQuantity > 0) {
+        includedItems.push({
+            label: INCLUDED_FREE_TORTILLAS_LABEL,
+            quantity: preservedTortillasQuantity,
+            price: 0,
+            observations: "",
+            delivered: true,
+            isIncluded: true,
+            hideInBebidas: false,
+        });
+    }
 
     [
-        { label: INCLUDED_FREE_TORTILLAS_LABEL, required: caldoQuantity, hideInBebidas: false },
+        { label: INCLUDED_FREE_TORTILLAS_LABEL, required: totalTortillas, hideInBebidas: false },
         { label: INCLUDED_FREE_TOSTADAS_LABEL, required: cevicheQuantity, hideInBebidas: true },
     ].forEach(({ label, required, hideInBebidas }) => {
         const missing = required - preservedQuantityOf(label);
