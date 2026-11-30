@@ -12,12 +12,16 @@ export const createTable = async (req, res) => {
 
 
 export const getTables = async (req, res) => {
-    const filter = { isDeleted: { $ne: true } };
-    if (req.query.restaurant) {
-        filter.restaurant = req.query.restaurant;
+    try {
+        const filter = { isDeleted: { $ne: true } };
+        if (req.query.restaurant) {
+            filter.restaurant = req.query.restaurant;
+        }
+        const tables = await Table.find(filter).populate("restaurant");
+        res.json(tables);
+    } catch (error) {
+        res.status(500).json({ error: error.message });
     }
-    const tables = await Table.find(filter).populate("restaurant");
-    res.json(tables);
 };
 
 export const updateTable = async (req, res) => {

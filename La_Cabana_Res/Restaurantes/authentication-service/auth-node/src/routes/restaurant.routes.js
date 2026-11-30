@@ -207,7 +207,7 @@ router.delete("/:id", verifyToken, deleteRestaurant);
  *       400:
  *         description: Datos inválidos
  */
-router.post("/:restaurantId/tables", verifyToken, async (req, res) => {
+router.post("/:restaurantId/tables", verifyToken, verifyRole(ROLE_ADMIN), async (req, res) => {
     req.body.restaurant = req.params.restaurantId;
     await createTable(req, res);
 });
@@ -233,12 +233,12 @@ router.get("/:restaurantId/tables", async (req, res) => {
     await getTables(req, res);
 });
 
-router.put("/:restaurantId/tables/:tableId", verifyToken, async (req, res) => {
+router.put("/:restaurantId/tables/:tableId", verifyToken, verifyRole(ROLE_ADMIN), async (req, res) => {
     req.body.restaurant = req.params.restaurantId;
     await updateTable(req, res);
 });
 
-router.delete("/:restaurantId/tables/:tableId", verifyToken, async (req, res) => {
+router.delete("/:restaurantId/tables/:tableId", verifyToken, verifyRole(ROLE_ADMIN), async (req, res) => {
     await deleteTable(req, res);
 });
 
@@ -312,10 +312,14 @@ router.post("/:restaurantId/reservations", verifyToken, async (req, res) => {
  *         description: Lista de reservaciones
  */
 router.get("/:restaurantId/reservations", async (req, res) => {
-    const reservations = await Reservation.find({ restaurant: req.params.restaurantId, isDeleted: false })
-        .populate("table")
-        .populate("restaurant");
-    res.json(reservations);
+    try {
+        const reservations = await Reservation.find({ restaurant: req.params.restaurantId, isDeleted: false })
+            .populate("table")
+            .populate("restaurant");
+        res.json(reservations);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
 });
 
 /**
@@ -391,8 +395,12 @@ router.post("/:restaurantId/reviews", verifyToken, async (req, res) => {
  *         description: Lista de reseñas
  */
 router.get("/:restaurantId/reviews", async (req, res) => {
-    const reviews = await Review.find({ restaurant: req.params.restaurantId });
-    res.json(reviews);
+    try {
+        const reviews = await Review.find({ restaurant: req.params.restaurantId });
+        res.json(reviews);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
 });
 
 export default router;

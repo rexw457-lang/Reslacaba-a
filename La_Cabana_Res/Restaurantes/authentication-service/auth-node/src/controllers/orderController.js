@@ -45,7 +45,9 @@ const isIncludedFreeItem = (item) => {
 
 const isDrinkOrderItem = (item) => {
     if (!item) return false;
-    if (item.isIncluded) return false;
+    // Igual que en el frontend (Orders.jsx -> isDrinkItem): los items incluidos (tortillas de
+    // cortesía) se sirven/imprimen en Bebidas, salvo los marcados hideInBebidas (tostadas).
+    if (item.isIncluded) return !item.hideInBebidas;
     if (item.isDrinkItem) return true;
     const label = String(item?.label || "").toLowerCase();
     if (item?.menuItem && (label.includes("tortilla") || label.includes("tostada"))) return true;

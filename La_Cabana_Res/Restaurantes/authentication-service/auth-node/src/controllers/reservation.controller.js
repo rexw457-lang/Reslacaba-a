@@ -97,29 +97,36 @@ export const createReservation = async (req, res) => {
 };
 
 export const getReservations = async (req, res) => {
-    const reservations = await Reservation.find({ isDeleted: false })
-        .populate({
-            path: "restaurant",
-            match: { isDeleted: false }
-        })
-        .populate("table");
+    try {
+        const reservations = await Reservation.find({ isDeleted: false })
+            .populate({
+                path: "restaurant",
+                match: { isDeleted: false }
+            })
+            .populate("table");
 
-    res.json(reservations);
+        res.json(reservations);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
 };
 
 export const deleteReservation = async (req, res) => {
-    const reservation = await Reservation.findById(req.params.id);
-    if (!reservation) {
-        return res.status(404).json({ message: "Reserva no encontrada" });
+    try {
+        const reservation = await Reservation.findById(req.params.id);
+        if (!reservation) {
+            return res.status(404).json({ message: "Reserva no encontrada" });
+        }
+
+        // Cambiar status de la mesa a disponible
+        await Table.findByIdAndUpdate(reservation.table, { status: "disponible" });
+
+        await Reservation.findByIdAndUpdate(req.params.id, {
+            isDeleted: true
+        });
+
+        res.json({ message: "Reserva eliminada (soft delete)" });
+    } catch (error) {
+        res.status(500).json({ message: error.message });
     }
-
-    // Cambiar status de la mesa a disponible
-    await Table.findByIdAndUpdate(reservation.table, { status: "disponible" });
-
-    await Reservation.findByIdAndUpdate(req.params.id, {
-        isDeleted: true
-    });
-
-    res.json({ message: "Reserva eliminada (soft delete)" });
 };
-
