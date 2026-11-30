@@ -1,5 +1,7 @@
 import express from "express";
 import * as controller from "../controllers/tableController.js";
+import { verifyToken, verifyRole } from "../middleware/auth.middleware.js";
+import { ROLE_ADMIN } from "../utils/roles.js";
 
 const router = express.Router();
 
@@ -43,7 +45,7 @@ const router = express.Router();
  *       500:
  *         description: Error del servidor
  */
-router.post("/", controller.createTable);
+router.post("/", verifyToken, verifyRole(ROLE_ADMIN), controller.createTable);
 
 /**
  * @swagger
@@ -75,10 +77,10 @@ router.post("/", controller.createTable);
  *       500:
  *         description: Error del servidor
  */
-router.get("/", controller.getTables);
+router.get("/", verifyToken, controller.getTables);
 
-router.put("/:id", controller.updateTable);
+router.put("/:id", verifyToken, verifyRole(ROLE_ADMIN), controller.updateTable);
 
-router.delete("/:id", controller.deleteTable);
+router.delete("/:id", verifyToken, verifyRole(ROLE_ADMIN), controller.deleteTable);
 
 export default router;

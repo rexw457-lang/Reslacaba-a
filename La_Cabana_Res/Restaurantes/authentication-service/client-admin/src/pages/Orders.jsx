@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { createOrder, getMenuItems, getOrders, getTables, updateOrderStatus, updateOrderItems, adjustOrderItem, deleteOrder, deleteOrdersByDay, deleteAllOrders, getRestaurants, updateRestaurant } from '../services/adminApi.js';
 import { jsPDF } from 'jspdf';
@@ -1340,7 +1340,12 @@ export const Orders = () => {
     }
   };
 
+  // Evita pedidos duplicados por doble toque: mientras uno se está enviando, se ignoran los demás.
+  const creatingOrderRef = useRef(false);
+  const [creatingOrder, setCreatingOrder] = useState(false);
+
   const handleCreateOrder = async () => {
+    if (creatingOrderRef.current) return;
     if (!cart.length) {
       showError('Agrega al menos un platillo para confirmar el pedido');
       return;
@@ -1358,6 +1363,8 @@ export const Orders = () => {
       return;
     }
 
+    creatingOrderRef.current = true;
+    setCreatingOrder(true);
     try {
       const payload = {
         table: isTogoSelection ? undefined : selectedTableId,
@@ -1379,6 +1386,9 @@ export const Orders = () => {
     } catch (error) {
       console.error(error);
       showError(error?.response?.data?.error || 'No se pudo registrar el pedido');
+    } finally {
+      creatingOrderRef.current = false;
+      setCreatingOrder(false);
     }
   };
 
@@ -1863,7 +1873,7 @@ export const Orders = () => {
               {isToGoOrder ? '✓ Para llevar' : 'Marcar como para llevar'}
             </button>
 
-            <button type='button' onClick={handleCreateOrder} className='admin-button-primary mt-5 w-full py-3 font-black'>Confirmar pedido</button>
+            <button type='button' onClick={handleCreateOrder} disabled={creatingOrder} className='admin-button-primary mt-5 w-full py-3 font-black disabled:opacity-60'>{creatingOrder ? 'Enviando...' : 'Confirmar pedido'}</button>
           </aside>
         </div>
       )}

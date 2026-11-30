@@ -177,6 +177,15 @@ router.patch('/:id/part-status', verifyToken, verifyRole([ROLE_ADMIN, ROLE_COCIN
 router.patch('/:id/status', verifyToken, verifyRole([ROLE_ADMIN, ROLE_COCINA, ROLE_RECEPCION]), controller.updateStatus);
 router.put('/:id/status', verifyToken, verifyRole([ROLE_ADMIN, ROLE_COCINA, ROLE_RECEPCION]), controller.updateStatus);
 // Actualizar items del pedido (cantidad, observaciones, añadir/quitar items)
-router.patch('/:id/items', verifyToken, verifyRole([ROLE_ADMIN, ROLE_RECEPCION]), controller.updateOrderItems);
+// El frontend permite editar a ADMIN, RECEPCION y COCINA, así que el backend debe permitirlo igual.
+const EDIT_ROLES = [ROLE_ADMIN, ROLE_RECEPCION, ROLE_COCINA];
+router.patch('/:id/items', verifyToken, verifyRole(EDIT_ROLES), controller.updateOrderItems);
+// Sumar/restar/quitar un platillo del pedido
+router.patch('/:id/items/:itemId', verifyToken, verifyRole(EDIT_ROLES), controller.adjustOrderItem);
+
+// Borrado de pedidos (cancelar pedido / historial). Las rutas fijas (/day, /all) van antes que /:id.
+router.delete('/day', verifyToken, verifyRole(EDIT_ROLES), controller.deleteOrdersByDay);
+router.delete('/all', verifyToken, verifyRole(EDIT_ROLES), controller.deleteAllOrders);
+router.delete('/:id', verifyToken, verifyRole(EDIT_ROLES), controller.deleteOrder);
 
 export default router;

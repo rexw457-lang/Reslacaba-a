@@ -55,10 +55,17 @@ const isDrinkOrderItem = (item) => {
 const isCaldoItem = (menuItem) => !!menuItem && String(menuItem.name || "").toLowerCase().includes(CALDO_KEYWORD);
 const isCevicheItem = (menuItem) => !!menuItem && String(menuItem.name || "").toLowerCase().includes(CEVICHE_KEYWORD);
 
+// Items de cortesía: la cantidad es el TOTAL según los platillos del pedido
+// (p. ej. 3 caldos de mariscos => 3 tortillas incluidas; 2 ceviches => 2 tostadas).
+// Lo ya entregado se conserva; si después sube la cantidad, solo se agrega la
+// diferencia como pendiente.
 const ensureIncludedFreeItemsForOrder = ({ items, existingDeliveredIncludedItems = [] }) => {
-    const preservedLabels = new Set(existingDeliveredIncludedItems.map((it) => it.label));
-    const hasCaldo = items.some((it) => isCaldoItem(it.menuItemDoc || it.menuItem));
-    const hasCeviche = items.some((it) => isCevicheItem(it.menuItemDoc || it.menuItem));
+    const totalQuantityOf = (matcher) => items
+        .filter((it) => matcher(it.menuItemDoc || it.menuItem))
+        .reduce((sum, it) => sum + (Number(it.quantity) || 0), 0);
+
+    const caldoQuantity = totalQuantityOf(isCaldoItem);
+    const cevicheQuantity = totalQuantityOf(isCevicheItem);
 
     const preserved = existingDeliveredIncludedItems.map((it) => ({
         label: it.label,
@@ -67,33 +74,32 @@ const ensureIncludedFreeItemsForOrder = ({ items, existingDeliveredIncludedItems
         observations: it.observations || "",
         delivered: true,
         isIncluded: true,
+        hideInBebidas: Boolean(it.hideInBebidas),
     }));
+
+    const preservedQuantityOf = (label) => preserved
+        .filter((it) => it.label === label)
+        .reduce((sum, it) => sum + (Number(it.quantity) || 0), 0);
 
     const includedItems = [...preserved];
 
-    if (hasCaldo && !preservedLabels.has(INCLUDED_FREE_TORTILLAS_LABEL)) {
-        includedItems.push({
-            label: INCLUDED_FREE_TORTILLAS_LABEL,
-            quantity: 1,
-            price: 0,
-            observations: "",
-            delivered: false,
-            isIncluded: true,
-            hideInBebidas: false,
-        });
-    }
-
-    if (hasCeviche && !preservedLabels.has(INCLUDED_FREE_TOSTADAS_LABEL)) {
-        includedItems.push({
-            label: INCLUDED_FREE_TOSTADAS_LABEL,
-            quantity: 1,
-            price: 0,
-            observations: "",
-            delivered: false,
-            isIncluded: true,
-            hideInBebidas: true,
-        });
-    }
+    [
+        { label: INCLUDED_FREE_TORTILLAS_LABEL, required: caldoQuantity, hideInBebidas: false },
+        { label: INCLUDED_FREE_TOSTADAS_LABEL, required: cevicheQuantity, hideInBebidas: true },
+    ].forEach(({ label, required, hideInBebidas }) => {
+        const missing = required - preservedQuantityOf(label);
+        if (missing > 0) {
+            includedItems.push({
+                label,
+                quantity: missing,
+                price: 0,
+                observations: "",
+                delivered: false,
+                isIncluded: true,
+                hideInBebidas,
+            });
+        }
+    });
 
     return includedItems;
 };
@@ -119,6 +125,16 @@ const normalizeOrderResponse = (order) => {
 };
 
 const makeOrderNumber = () => `PED-${Date.now().toString().slice(-6)}`;
+// Reintento con número aleatorio si el número basado en la hora ya existe (campo unique).
+const makeRandomOrderNumber = () => `PED-${Math.floor(100000 + Math.random() * 900000)}`;
+const isDuplicateKeyError = (error) => error?.code === 11000;
+
+// Una mesa solo puede tener un pedido activo (Pendiente/Preparando) a la vez.
+const tableHasActiveOrder = (tableId, excludeOrderId) => Order.exists({
+    table: tableId,
+    status: { $nin: ["Entregado", "Cancelado"] },
+    ...(excludeOrderId ? { _id: { $ne: excludeOrderId } } : {}),
+});
 const populateOrder = (query) => query.populate({ path: "table", select: "number status name" }).populate({ path: "items.menuItem", select: "name category price image available" });
 
 export const createOrder = async (req, res) => {
@@ -133,6 +149,9 @@ export const createOrder = async (req, res) => {
             const existingTable = await Table.findOne({ _id: table, isDeleted: { $ne: true } });
             if (!existingTable) {
                 return res.status(404).json({ error: "Mesa no encontrada" });
+            }
+            if (await tableHasActiveOrder(table)) {
+                return res.status(409).json({ error: "Esa mesa ya tiene un pedido activo. Debe entregarse o cancelarse antes de agregar uno nuevo." });
             }
         }
 
@@ -169,8 +188,8 @@ export const createOrder = async (req, res) => {
         const hasDrinkPending = orderItems.some((item) => (item.isDrinkItem || isDrinkOrderItem(item)) && !item.delivered);
         const hasKitchenPending = orderItems.some((item) => !(item.isDrinkItem || isDrinkOrderItem(item)) && !item.delivered);
 
-        const order = new Order({
-            orderNumber: makeOrderNumber(),
+        const buildOrder = (orderNumber) => new Order({
+            orderNumber,
             table: table || undefined,
             items: orderItems,
             observations: observations?.trim() || "",
@@ -183,7 +202,16 @@ export const createOrder = async (req, res) => {
             status: "Pendiente",
         });
 
-        await order.save();
+        let order;
+        for (let attempt = 0; attempt < 5; attempt += 1) {
+            order = buildOrder(attempt === 0 ? makeOrderNumber() : makeRandomOrderNumber());
+            try {
+                await order.save();
+                break;
+            } catch (saveError) {
+                if (!isDuplicateKeyError(saveError) || attempt === 4) throw saveError;
+            }
+        }
 
         if (table) {
             await Table.findByIdAndUpdate(table, { status: "no disponible" });
@@ -223,6 +251,15 @@ export const updateStatus = async (req, res) => {
         const updated = await populateOrder(
             Order.findByIdAndUpdate(req.params.id, update, { new: true }),
         ).exec();
+
+        if (order.table) {
+            if (normalizedStatus === "Entregado" || normalizedStatus === "Cancelado") {
+                await releaseTableIfFree(order.table);
+            } else {
+                // Si el pedido se reabre (Pendiente/Preparando) la mesa vuelve a estar ocupada.
+                await Table.findByIdAndUpdate(order.table, { status: "no disponible" });
+            }
+        }
 
         res.json(normalizeOrderResponse(updated));
     } catch (error) {
@@ -415,12 +452,155 @@ export const updateOrderItems = async (req, res) => {
             kitchenStatus: remainingKitchenPending ? 'Pendiente' : 'Entregado',
         };
         if (typeof waiter === 'string') updates.waiter = waiter.trim();
+        // Si se agregan platillos pendientes a un pedido ya entregado, vuelve a quedar activo.
+        const reopened = existingOrder.status === 'Entregado' && (remainingDrinkPending || remainingKitchenPending);
+        if (reopened) updates.status = 'Pendiente';
 
         const order = await populateOrder(
             Order.findByIdAndUpdate(req.params.id, updates, { new: true })
         ).exec();
 
-        res.json(order);
+        if (reopened && existingOrder.table) {
+            await Table.findByIdAndUpdate(existingOrder.table, { status: 'no disponible' });
+        }
+
+        res.json(normalizeOrderResponse(order));
+    } catch (error) {
+        res.status(400).json({ error: error.message });
+    }
+};
+
+// Libera la mesa de un pedido si ya no le quedan pedidos activos.
+const releaseTableIfFree = async (tableId) => {
+    if (!tableId) return;
+    const stillActive = await Order.exists({
+        table: tableId,
+        status: { $nin: ["Entregado", "Cancelado"] },
+    });
+    if (!stillActive) {
+        await Table.findByIdAndUpdate(tableId, { status: "disponible" });
+    }
+};
+
+export const deleteOrder = async (req, res) => {
+    try {
+        const order = await Order.findById(req.params.id);
+        if (!order) {
+            return res.status(404).json({ error: "Pedido no encontrado." });
+        }
+
+        const tableId = order.table;
+        await Order.findByIdAndDelete(req.params.id);
+        await releaseTableIfFree(tableId);
+
+        res.json({ message: "Pedido eliminado correctamente.", _id: req.params.id });
+    } catch (error) {
+        res.status(400).json({ error: error.message });
+    }
+};
+
+export const deleteOrdersByDay = async (req, res) => {
+    try {
+        const start = new Date(req.query.start);
+        const end = new Date(req.query.end);
+        if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || start >= end) {
+            return res.status(400).json({ error: "Rango de fechas inválido." });
+        }
+
+        const filter = { createdAt: { $gte: start, $lt: end } };
+        const tables = await Order.distinct("table", filter);
+        const result = await Order.deleteMany(filter);
+        for (const tableId of tables) await releaseTableIfFree(tableId);
+
+        res.json({ message: "Día eliminado correctamente.", deletedCount: result.deletedCount });
+    } catch (error) {
+        res.status(400).json({ error: error.message });
+    }
+};
+
+export const deleteAllOrders = async (req, res) => {
+    try {
+        if (String(req.query.confirm) !== "true") {
+            return res.status(400).json({ error: "Falta la confirmación para borrar todo el historial." });
+        }
+
+        const tables = await Order.distinct("table");
+        const result = await Order.deleteMany({});
+        for (const tableId of tables) await releaseTableIfFree(tableId);
+
+        res.json({ message: "Historial eliminado correctamente.", deletedCount: result.deletedCount });
+    } catch (error) {
+        res.status(400).json({ error: error.message });
+    }
+};
+
+// Sumar/restar una unidad ({ delta: 1 | -1 }) o quitar un platillo ({ remove: true }).
+export const adjustOrderItem = async (req, res) => {
+    try {
+        const { delta, remove } = req.body || {};
+        const order = await Order.findById(req.params.id).populate("items.menuItem");
+        if (!order) {
+            return res.status(404).json({ error: "Pedido no encontrado." });
+        }
+
+        const item = order.items.id(req.params.itemId);
+        if (!item) {
+            return res.status(404).json({ error: "Platillo no encontrado en el pedido." });
+        }
+        if (item.isIncluded) {
+            return res.status(400).json({ error: "Los items incluidos no se pueden modificar." });
+        }
+
+        if (remove) {
+            const explicitCount = order.items.filter((it) => !it.isIncluded).length;
+            if (explicitCount <= 1) {
+                return res.status(400).json({ error: "No se puede quitar el último platillo. Cancela el pedido completo." });
+            }
+            item.deleteOne();
+        } else {
+            const step = Number(delta);
+            if (!Number.isFinite(step) || step === 0) {
+                return res.status(400).json({ error: "Cambio de cantidad inválido." });
+            }
+            const nextQuantity = Number(item.quantity) + step;
+            if (nextQuantity < 1) {
+                return res.status(400).json({ error: "La cantidad mínima es 1. Usa quitar platillo." });
+            }
+            item.quantity = nextQuantity;
+            // Si se suma una unidad, esa unidad nueva aún está pendiente de entregar.
+            if (step > 0) item.delivered = false;
+        }
+
+        // Recalcula tortillas/tostadas incluidas según los platillos que quedaron.
+        const explicitDocs = order.items.filter((it) => !it.isIncluded);
+        const deliveredIncluded = order.items
+            .filter((it) => it.isIncluded && it.delivered)
+            .map((it) => ({
+                label: it.label,
+                quantity: it.quantity,
+                price: it.price,
+                observations: it.observations || "",
+                hideInBebidas: Boolean(it.hideInBebidas),
+            }));
+        const includedItems = ensureIncludedFreeItemsForOrder({
+            items: explicitDocs.map((it) => ({ menuItemDoc: it.menuItem, quantity: it.quantity })),
+            existingDeliveredIncludedItems: deliveredIncluded,
+        });
+        order.items = [...explicitDocs, ...includedItems];
+
+        order.total = order.items
+            .filter((it) => !it.isIncluded)
+            .reduce((sum, it) => sum + Number(it.price || 0) * Number(it.quantity || 0), 0);
+
+        const hasDrinkPending = order.items.some((it) => isDrinkOrderItem(it) && !it.delivered);
+        const hasKitchenPending = order.items.some((it) => !isDrinkOrderItem(it) && !it.delivered);
+        order.drinkStatus = hasDrinkPending ? "Pendiente" : "Entregado";
+        order.kitchenStatus = hasKitchenPending ? "Pendiente" : "Entregado";
+
+        await order.save();
+
+        const populated = await populateOrder(Order.findById(order._id)).exec();
+        res.json(normalizeOrderResponse(populated));
     } catch (error) {
         res.status(400).json({ error: error.message });
     }
