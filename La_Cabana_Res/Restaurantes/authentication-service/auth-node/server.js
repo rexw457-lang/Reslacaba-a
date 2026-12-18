@@ -389,6 +389,11 @@ const specs = swaggerJsdoc(options);
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(specs));
 
 
+// Health check (usado por cron-job.org para mantener despierto el servicio en Render)
+app.get("/health", (req, res) => {
+    res.status(200).send("OK");
+});
+
 app.use("/restaurants", restaurantRoutes);
 app.use("/menu-items", menuItemRoutes);
 app.use("/menu", menuItemRoutes);
@@ -440,4 +445,3 @@ process.on('SIGTERM', () => {
         process.exit(0);
     });
 });
- 
