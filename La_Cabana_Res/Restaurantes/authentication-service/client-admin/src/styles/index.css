@@ -56,6 +56,17 @@ body {
   min-height: 100%;
   background: var(--color-surface);
   color: var(--color-text);
+
+  /* En móvil, al llegar al final (o al inicio) de la página el navegador/WebView
+     hacía "rebote" o "arrastrar para recargar" y sacaba al usuario de la app.
+     Con "none" el scroll se queda dentro de la app. */
+  overscroll-behavior: none;
+}
+
+/* Paneles/modales con su propio scroll: no pasan el scroll a la página de atrás. */
+.overflow-y-auto,
+.overflow-auto {
+  overscroll-behavior: contain;
 }
 
 @keyframes fadeIn {

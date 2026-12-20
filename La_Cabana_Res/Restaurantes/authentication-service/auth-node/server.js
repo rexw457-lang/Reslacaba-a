@@ -19,6 +19,7 @@ import reservationRoutes from "./src/routes/reservation.routes.js";
 // Importar modelos
 import Restaurant from "./src/models/Restaurant.js";
 import MenuItem from "./src/models/MenuItem.js";
+import { applyMenuCleanup } from "./src/utils/menuCleanup.js";
 import Order from "./src/models/Order.js";
 import Table from "./src/models/Table.js";
 import Reservation from "./src/models/Reservation.js";
@@ -120,22 +121,20 @@ const seedBaseMenuItems = async () => {
             { name: "Nachos Supreme", category: "Entradas", description: "Nachos con queso y toppings.", price: 25, available: true },
             { name: "Papas fritas", category: "Entradas", description: "Papas fritas tradicionales.", price: 10, available: true },
             { name: "Papas con queso", category: "Entradas", description: "Papas con queso suave.", price: 15, available: true },
-            { name: "Porción de Camarones (Al Ajillo, A la Diabla, Empanizados o Encebollados)", category: "Extras", description: "Porción de camarones al estilo de la casa.", price: 40, available: true },
+            { name: "Porción de Camarones al Ajillo", category: "Extras", description: "Porción de camarones al ajillo.", price: 40, available: true },
+            { name: "Porción de Camarones a la Diabla", category: "Extras", description: "Porción de camarones a la diabla.", price: 40, available: true },
+            { name: "Porción de Camarones Empanizados", category: "Extras", description: "Porción de camarones empanizados.", price: 40, available: true },
+            { name: "Porción de Camarones Encebollados", category: "Extras", description: "Porción de camarones encebollados.", price: 40, available: true },
             { name: "Porción de tortillas", category: "Extras", description: "Porción de tortillas frescas.", price: 5, available: true },
             { name: "Porción de tostadas", category: "Extras", description: "Porción de tostadas.", price: 8, available: true },
             { name: "Camarones Empanizados", category: "Platos Fuertes", description: "Camarones empanizados.", price: 65, available: true },
             { name: "Camarones Encebollados", category: "Platos Fuertes", description: "Camarones encebollados.", price: 65, available: true },
-            { name: "Camarones a la Diabla", category: "Platos Fuertes", description: "Camarones a la diabla.", price: 65, available: true },
-            { name: "Camarones al Ajillo", category: "Platos Fuertes", description: "Camarones al ajillo.", price: 65, available: true },
             { name: "Mar y Tierra", category: "Platos Fuertes", description: "Combinación de mar y tierra.", price: 130, available: true },
             { name: "Caldo de Mariscos", category: "Platos Fuertes", description: "Caldo tradicional de mariscos.", price: 95, available: true },
             { name: "Caldo de Camarones", category: "Platos Fuertes", description: "Caldo de camarones.", price: 65, available: true },
-            { name: "Pechuga Empanizada o a la Plancha", category: "Platos Fuertes", description: "Pechuga preparada al estilo del cliente.", price: 45, available: true },
             { name: "Ceviche Mixto", category: "Platos Fuertes", description: "Ceviche mixto refrescante.", price: 50, available: true },
             { name: "Ceviche de Camarón", category: "Platos Fuertes", description: "Ceviche de camarón.", price: 60, available: true },
-            { name: "Mojarra Frita (Empanizada o al Vapor)", category: "Platos Fuertes", description: "Mojarra frita según tamaño solicitado.", price: 0, available: true },
             { name: "Mojarra Frita con Camarones", category: "Platos Fuertes", description: "Mojarra con camarones.", price: 150, available: true },
-            { name: "Costillas en Barbacoa", category: "Platos Fuertes", description: "Costillas en barbacoa.", price: 65, available: true },
             { name: "Alitas en Barbacoa o Búfalo", category: "Platos Fuertes", description: "Alitas al estilo del chef.", price: 60, available: true },
             { name: "Hamburguesa de Res", category: "Hamburguesas", description: "Hamburguesa de res.", price: 40, available: true },
             { name: "Hamburguesa de Pollo", category: "Hamburguesas", description: "Hamburguesa de pollo.", price: 40, available: true },
@@ -146,19 +145,12 @@ const seedBaseMenuItems = async () => {
             { name: "Capuccino", category: "Bebidas Calientes (Starbucks)", description: "Bebida caliente estilo Starbucks.", price: 25, available: true },
             { name: "Latte", category: "Bebidas Calientes (Starbucks)", description: "Latte.", price: 25, available: true },
             { name: "Caramel Macchiato", category: "Bebidas Calientes (Starbucks)", description: "Caramel macchiato.", price: 25, available: true },
-            { name: "White Mocha", category: "Bebidas Calientes (Starbucks)", description: "White mocha.", price: 25, available: true },
             { name: "Capuccino", category: "Bebidas calientes", description: "Capuccino clásico.", price: 18, available: true },
             { name: "Café con leche", category: "Bebidas calientes", description: "Café con leche.", price: 15, available: true },
             { name: "Café con cremora", category: "Bebidas calientes", description: "Café con cremora.", price: 15, available: true },
             { name: "Té (variedad)", category: "Bebidas calientes", description: "Té de variedad.", price: 15, available: true },
             { name: "Chocolate", category: "Bebidas calientes", description: "Chocolate caliente.", price: 18, available: true },
             { name: "Café", category: "Bebidas calientes", description: "Café de la casa.", price: 15, available: true },
-            { name: "Soda (variedad)", category: "Bebidas frias", description: "Soda.", price: 10, available: true },
-            { name: "Limonada", category: "Bebidas frias", description: "Limonada fresca.", price: 15, available: true },
-            { name: "Naranjada", category: "Bebidas frias", description: "Naranjada.", price: 15, available: true },
-            { name: "Jamaica", category: "Bebidas frias", description: "Jamaica.", price: 15, available: true },
-            { name: "Licuado de frutas", category: "Bebidas frias", description: "Licuado de frutas.", price: 15, available: true },
-            { name: "Shakalaka", category: "Bebidas frias", description: "Shakalaka.", price: 10, available: true },
             { name: "Yogurt con frutas", category: "Postres", description: "Yogurt con frutas.", price: 15, available: true },
             { name: "Copa de helado", category: "Postres", description: "Copa de helado.", price: 15, available: true },
             { name: "Crepas", category: "Postres", description: "Crepas.", price: 35, available: true },
@@ -186,6 +178,9 @@ const seedBaseMenuItems = async () => {
                 await MenuItem.updateOne({ _id: exists._id }, { $set: updates });
             }
         }
+
+        // Quita del menú los platillos repetidos / descontinuados.
+        await applyMenuCleanup(MenuItem);
 
         console.log("[Seed] Menú base verificado.");
     } catch (error) {
