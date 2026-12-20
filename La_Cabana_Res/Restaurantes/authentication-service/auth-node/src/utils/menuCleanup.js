@@ -34,6 +34,10 @@ const REMOVAL_RULES = [
   { label: 'Platos Fuertes / Camarones a la Diabla', test: (i) => norm(i.category) === 'platos fuertes' && norm(i.name) === 'camarones a la diabla' },
   { label: 'Platos Fuertes / Camarones al Ajillo', test: (i) => norm(i.category) === 'platos fuertes' && norm(i.name) === 'camarones al ajillo' },
   { label: 'Platos Fuertes / Mojarra Frita (Empanizada o al Vapor)', test: (i) => norm(i.category) === 'platos fuertes' && /^mojarra frita \(empanizada o al vapor\)$/.test(norm(i.name)) },
+  { label: 'Platos Fuertes / Alitas en Barbacoa o Búfalo', test: (i) => norm(i.category) === 'platos fuertes' && /^alitas en barbacoa o bufalo$/.test(norm(i.name)) },
+
+  // Postres: solo se quedan "Crepas" y "Yogurt con frutas"; todo lo demás se quita.
+  { label: 'Postres (solo Crepas y Yogurt con frutas)', test: (i) => norm(i.category) === 'postres' && !/^crepas$/.test(norm(i.name)) && !/^yogu?rt con frutas$/.test(norm(i.name)) },
   { label: 'Platos Fuertes / Pechuga Empanizada o a la Plancha', test: (i) => norm(i.category) === 'platos fuertes' && norm(i.name) === 'pechuga empanizada o a la plancha' },
 ];
 

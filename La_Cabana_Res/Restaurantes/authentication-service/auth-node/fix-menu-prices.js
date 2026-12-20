@@ -30,7 +30,6 @@ const baseItems = [
   { name: 'Ceviche Mixto', category: 'Platos Fuertes', price: 50, description: 'Ceviche mixto refrescante.' },
   { name: 'Ceviche de Camarón', category: 'Platos Fuertes', price: 60, description: 'Ceviche de camarón.' },
   { name: 'Mojarra Frita con Camarones', category: 'Platos Fuertes', price: 150, description: 'Mojarra con camarones.' },
-  { name: 'Alitas en Barbacoa o Búfalo', category: 'Platos Fuertes', price: 60, description: 'Alitas al estilo del chef.' },
   { name: 'Hamburguesa de Res', category: 'Hamburguesas', price: 40, description: 'Hamburguesa de res.' },
   { name: 'Hamburguesa de Pollo', category: 'Hamburguesas', price: 40, description: 'Hamburguesa de pollo.' },
   { name: 'Hamburguesa de Tocino', category: 'Hamburguesas', price: 50, description: 'Hamburguesa de tocino.' },
@@ -47,10 +46,7 @@ const baseItems = [
   { name: 'Chocolate', category: 'Bebidas calientes', price: 18, description: 'Chocolate caliente.' },
   { name: 'Café', category: 'Bebidas calientes', price: 15, description: 'Café de la casa.' },
   { name: 'Yogurt con frutas', category: 'Postres', price: 15, description: 'Yogurt con frutas.' },
-  { name: 'Copa de helado', category: 'Postres', price: 15, description: 'Copa de helado.' },
   { name: 'Crepas', category: 'Postres', price: 35, description: 'Crepas.' },
-  { name: 'Crepa con helado', category: 'Postres', price: 45, description: 'Crepa con helado.' },
-  { name: 'Plato de frutas', category: 'Postres', price: 15, description: 'Plato de frutas.' },
 ];
 
 const applyPriceFix = async () => {

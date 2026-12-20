@@ -135,7 +135,6 @@ const seedBaseMenuItems = async () => {
             { name: "Ceviche Mixto", category: "Platos Fuertes", description: "Ceviche mixto refrescante.", price: 50, available: true },
             { name: "Ceviche de Camarón", category: "Platos Fuertes", description: "Ceviche de camarón.", price: 60, available: true },
             { name: "Mojarra Frita con Camarones", category: "Platos Fuertes", description: "Mojarra con camarones.", price: 150, available: true },
-            { name: "Alitas en Barbacoa o Búfalo", category: "Platos Fuertes", description: "Alitas al estilo del chef.", price: 60, available: true },
             { name: "Hamburguesa de Res", category: "Hamburguesas", description: "Hamburguesa de res.", price: 40, available: true },
             { name: "Hamburguesa de Pollo", category: "Hamburguesas", description: "Hamburguesa de pollo.", price: 40, available: true },
             { name: "Hamburguesa de Tocino", category: "Hamburguesas", description: "Hamburguesa de tocino.", price: 50, available: true },
@@ -152,10 +151,7 @@ const seedBaseMenuItems = async () => {
             { name: "Chocolate", category: "Bebidas calientes", description: "Chocolate caliente.", price: 18, available: true },
             { name: "Café", category: "Bebidas calientes", description: "Café de la casa.", price: 15, available: true },
             { name: "Yogurt con frutas", category: "Postres", description: "Yogurt con frutas.", price: 15, available: true },
-            { name: "Copa de helado", category: "Postres", description: "Copa de helado.", price: 15, available: true },
             { name: "Crepas", category: "Postres", description: "Crepas.", price: 35, available: true },
-            { name: "Crepa con helado", category: "Postres", description: "Crepa con helado.", price: 45, available: true },
-            { name: "Plato de frutas", category: "Postres", description: "Plato de frutas.", price: 15, available: true },
         ];
 
         for (const item of baseItems) {
