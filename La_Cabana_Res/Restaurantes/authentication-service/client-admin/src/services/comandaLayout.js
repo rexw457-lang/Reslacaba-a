@@ -129,8 +129,24 @@ const wrapTextLines = (text, measureTextWidth, maxWidth) => {
   const lines = [];
   let current = '';
 
-  words.forEach((word) => {
-    const attempt = current ? `${current} ${word}` : word;
+  // Una "palabra" más ancha que la columna (p. ej. "Ajillo/Diabla/Empanizados")
+  // se parte después de "/" o "-" y, si aún no cabe, por caracteres.
+  const pieces = words.flatMap((word) => {
+    if (measureTextWidth(word) <= maxWidth) return [{ text: word, glue: false }];
+    return word.split(/(?<=[/-])/).flatMap((part) => {
+      const chunks = [''];
+      Array.from(part).forEach((char) => {
+        const last = chunks[chunks.length - 1];
+        if (last && measureTextWidth(last + char) > maxWidth) chunks.push(char);
+        else chunks[chunks.length - 1] = last + char;
+      });
+      // glue: el trozo continúa la misma palabra (se une sin espacio).
+      return chunks;
+    }).map((text, index) => ({ text, glue: index > 0 }));
+  });
+
+  pieces.forEach(({ text: word, glue }) => {
+    const attempt = current ? `${current}${glue ? '' : ' '}${word}` : word;
     if (measureTextWidth(attempt) > maxWidth && current) {
       lines.push(current);
       current = word;
@@ -144,28 +160,13 @@ const wrapTextLines = (text, measureTextWidth, maxWidth) => {
 };
 
 /**
- * Reparte el nombre de un platillo en 1 o 2 líneas si no cabe en el ancho
- * de la columna "Producto". Antes el nombre se dibujaba siempre en una sola
- * línea sin límite de ancho, así que un nombre largo ("Mojarra Frita con
- * Ensalada y Tortillas Extra") se dibujaba corrido por encima de las
- * columnas "Cant." y "Precio (Q)" en vez de recortarse o bajar de línea.
- * Si aun en 2 líneas no cabe (caso extremo), la 2da línea se corta con "…".
+ * Reparte el nombre de un platillo en las líneas que necesite para caber en
+ * la columna "Producto". El nombre SIEMPRE sale completo (sin "…"): cocina
+ * necesita leer la variante, que suele ir al final del nombre. La fila crece
+ * en alto según la cantidad de líneas (ver buildComandaLayout).
  */
-export const wrapProductName = (name, measureTextWidth, maxWidth = PRODUCT_TEXT_WIDTH_PX, maxLines = 2) => {
-  const lines = wrapTextLines(name, measureTextWidth, maxWidth);
-
-  if (lines.length > maxLines) {
-    const kept = lines.slice(0, maxLines);
-    let lastLine = kept[maxLines - 1];
-    // Recorta caracteres hasta que "línea…" quepa en el ancho disponible.
-    while (lastLine.length > 0 && measureTextWidth(`${lastLine}…`) > maxWidth) {
-      lastLine = lastLine.slice(0, -1);
-    }
-    kept[maxLines - 1] = `${lastLine}…`;
-    return kept;
-  }
-  return lines;
-};
+export const wrapProductName = (name, measureTextWidth, maxWidth = PRODUCT_TEXT_WIDTH_PX) =>
+  wrapTextLines(name, measureTextWidth, maxWidth);
 
 // --- Observaciones de CADA platillo (p. ej. "sin cebolla", "bien cocido") ---
 // Van debajo del nombre del platillo, en letra más chica y sin negrita, para
@@ -303,9 +304,9 @@ export const buildComandaLayout = (order, scope, isDrinkItem, measureTextWidth) 
   const obsMeasure = createTextMeasurer(ITEM_OBS_FONT_PX, false);
 
   // Cada fila avanza según cuántas líneas necesitó el nombre del platillo
-  // (1 línea = mismo alto de siempre; 2 líneas = fila más alta) MÁS las
+  // (1 línea = mismo alto de siempre; más líneas = fila más alta) MÁS las
   // líneas que ocupe su observación (si tiene), en vez de un alto fijo para
-  // todas. Así, cuando un nombre largo se parte en 2 líneas o el platillo
+  // todas. Así, cuando un nombre largo se parte en varias líneas o el platillo
   // lleva una observación ("sin cebolla", "bien cocido", etc.), el siguiente
   // platillo se recorre hacia abajo automáticamente y nunca queda encimado.
   let cursorTop = rowsTop;
